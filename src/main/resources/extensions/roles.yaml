@@ -1,0 +1,16 @@
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: grayscale-role-template-overview
+  labels:
+    halo.run/role-template: "true"
+  annotations:
+    rbac.authorization.halo.run/module: "全站黑白"
+    rbac.authorization.halo.run/display-name: "灰度模式概览查看"
+    rbac.authorization.halo.run/ui-permissions: |
+      ["plugin:grayscale:view"]
+    rbac.authorization.halo.run/aggregate-to-authenticated: "true"
+rules:
+  - apiGroups: ["console.api.grayscale.ybrc114514.halo.run"]
+    resources: ["overview"]
+    verbs: ["get"]

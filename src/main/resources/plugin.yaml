@@ -1,0 +1,24 @@
+apiVersion: plugin.halo.run/v1alpha1
+kind: Plugin
+metadata:
+  name: plugin-grayscale
+  annotations:
+    store.halo.run/app-id: "app-fccfamvi"
+spec:
+  enabled: true
+  version: 1.1.0
+  requires: ">=2.22.0"
+  settingName: grayscale-setting
+  configMapName: grayscale-config
+  author:
+    name: 拥抱日出
+    website: https://blog.byside.top
+  logo: logo.png
+  homepage: https://blog.byside.top
+  repo: https://github.com/YBRC114514/plugin-grayscale
+  issues: https://github.com/YBRC114514/plugin-grayscale/issues
+  displayName: "全站黑白（默哀模式）"
+  description: "按时间段与公祭日自动将全站转为黑白，支持排除指定页面、让指定元素保持彩色、手动一键开关、临时关闭参数、可自定义占位符的提示文案、访客自助关闭入口，并在 Console 提供带服务器时间的概览面板。"
+  license:
+    - name: "GPL-3.0"
+      url: "https://www.gnu.org/licenses/gpl-3.0.html"

@@ -1,0 +1,279 @@
+apiVersion: v1alpha1
+kind: Setting
+metadata:
+  name: grayscale-setting
+spec:
+  forms:
+    - group: general
+      label: 基础设置
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 启用全站黑白
+          value: true
+          help: "关闭后所有规则一并停止，包括定时时间段与公祭日。"
+        - $formkit: radio
+          name: renderMode
+          label: 渲染方式
+          value: auto
+          options:
+            - label: 自动（推荐）
+              value: auto
+            - label: 覆盖层
+              value: layer
+            - label: 整站滤镜
+              value: filter
+          help: "自动与覆盖层使用一层全屏滤镜覆盖页面，不会影响主题的固定定位元素（悬浮导航、回到顶部），并支持让部分元素保持彩色；整站滤镜直接作用于 html，兼容性最好但不支持元素保持彩色，且个别主题的固定定位元素可能随页面滚动。"
+        - $formkit: number
+          name: strength
+          label: 灰度强度（%）
+          value: 100
+          min: 10
+          max: 100
+          step: 5
+          help: "100 为完全黑白，数值越小保留的原始色彩越多。"
+        - $formkit: text
+          name: timezone
+          label: 时区
+          value: Asia/Shanghai
+          help: "所有时间配置都按此时区解释，中国大陆站点保持默认即可。"
+
+    - group: schedule
+      label: 定时时间段
+      formSchema:
+        - $formkit: array
+          name: windows
+          label: 时间段
+          value: []
+          addLabel: 添加时间段
+          emptyText: "还没有时间段，点击「添加时间段」创建，例如公祭日的 12-13 全天。"
+          itemLabels:
+            - type: text
+              label: $value.name
+            - type: text
+              label: $value.start
+          children:
+            - $formkit: text
+              name: name
+              label: 名称
+              value: ""
+              placeholder: 例如：国家公祭日
+              help: "仅用于识别与排查，会写入页面的 meta 标签。"
+            - $formkit: text
+              name: start
+              label: 开始时间
+              value: ""
+              placeholder: "2026-12-13 00:00"
+              help: "支持 2026-12-13 00:00、2026-12-13、12-13 00:00 等写法。"
+            - $formkit: text
+              name: end
+              label: 结束时间
+              value: ""
+              placeholder: "2026-12-13 23:59"
+            - $formkit: switch
+              name: yearly
+              label: 每年重复
+              value: false
+              help: "开启后忽略年份，只比较「月-日 时:分」，适合固定日期的纪念日；若起止时间写成不带年份的形式（如 12-13 00:00）也会自动按每年重复处理。"
+            - $formkit: switch
+              name: enabled
+              label: 启用
+              value: true
+
+    - group: memorial
+      label: 公祭日与纪念日
+      formSchema:
+        - $formkit: checkbox
+          name: presets
+          label: 内置纪念日
+          value:
+            - nanking-massacre
+          options:
+            - label: 南京大屠杀死难者国家公祭日（12-13）
+              value: nanking-massacre
+            - label: 汶川大地震纪念日（05-12）
+              value: wuhan-earthquake
+            - label: 玉树地震纪念日（04-14）
+              value: yushu-earthquake
+            - label: 舟曲泥石流纪念日（08-08）
+              value: zhouqu-mudslide
+            - label: 唐山大地震纪念日（07-28）
+              value: tangshan-earthquake
+            - label: 烈士纪念日（09-30）
+              value: martyrs-day
+          help: "勾选的日期当天自动全站黑白，无需额外配置时间。全国哀悼日等临时日期请使用下方的自定义纪念日或手动开关。"
+        - $formkit: array
+          name: custom
+          label: 自定义纪念日
+          value: []
+          addLabel: 添加纪念日
+          emptyText: "支持每年固定月-日的自定义纪念日，可限定当天的时间段。"
+          itemLabels:
+            - type: text
+              label: $value.name
+            - type: text
+              label: $value.date
+          children:
+            - $formkit: text
+              name: name
+              label: 名称
+              value: ""
+              placeholder: 例如：全国哀悼日
+            - $formkit: text
+              name: date
+              label: 日期
+              value: ""
+              placeholder: 05-12
+              help: "格式为「月-日」，每年重复。"
+            - $formkit: text
+              name: startTime
+              label: 开始时刻
+              value: ""
+              placeholder: "08:00"
+              help: "留空表示从 00:00 开始。"
+            - $formkit: text
+              name: endTime
+              label: 结束时刻
+              value: ""
+              placeholder: "22:00"
+              help: "留空表示持续到当天 23:59。"
+            - $formkit: switch
+              name: enabled
+              label: 启用
+              value: true
+
+    - group: exclusion
+      label: 例外与保留彩色
+      formSchema:
+        - $formkit: textarea
+          name: paths
+          label: 保持原样的页面路径
+          value: ""
+          rows: 6
+          placeholder: |-
+            /about
+            /friends
+            /moments/**
+          help: "每行一条，以 / 开头；* 匹配同一层路径，** 匹配多层路径，? 匹配单个字符。命中的页面完全不做灰度处理，例如关于页、友人帐。"
+        - $formkit: textarea
+          name: keepSelectors
+          label: 保持彩色的元素
+          value: ""
+          rows: 5
+          placeholder: |-
+            .site-logo img
+            .profile-avatar
+          help: "每行一个 CSS 选择器，命中的元素会保留原始颜色，常用于站点 Logo、头图或特定配图。仅在「自动 / 覆盖层」渲染方式下生效。"
+        - $formkit: radio
+          name: keepMode
+          label: 保留彩色的实现方式
+          value: css
+          options:
+            - label: 标准（纯 CSS，推荐）
+              value: css
+            - label: 精确（兼容悬浮头部与栅格卡片）
+              value: precise
+          help: "标准方式通过提升元素层级实现，适用于正文配图等处于普通文档流中的元素；若元素位于悬浮导航、毛玻璃头部、带 transform 动画的卡片内，层级会被父级层叠上下文限制而仍然变灰，此时请选择「精确」——它会克隆一份彩色副本贴在页面上（每个选择器最多 12 个元素，滚动时自动跟随）。"
+        - $formkit: text
+          name: bypassQuery
+          label: 临时关闭参数
+          value: grayscale
+          help: "验收时在任意页面地址后加 ?参数名=off（例如 ?grayscale=off）即可在本次浏览器中临时关闭黑白 30 分钟。留空则该能力关闭。"
+
+    - group: manual
+      label: 手动开关
+      formSchema:
+        - $formkit: switch
+          name: forceOn
+          label: 立即开启全站黑白
+          value: false
+          help: "优先级最高，常用于突发的全国哀悼日。"
+        - $formkit: text
+          name: forceUntil
+          label: 自动关闭时间
+          value: ""
+          placeholder: "2026-12-13 12:00"
+          help: "可选。到达该时间后手动开启自动失效，避免忘记关闭；留空表示一直保持，直到手动关闭。"
+
+    - group: badge
+      label: 页面提示条
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 显示提示条
+          value: false
+          help: "在页面角落显示一行说明，提示访客当前处于默哀模式。"
+        - $formkit: text
+          name: text
+          label: 提示文案（公祭日 / 纪念日）
+          value: "今天是{name}，本站已开启默哀模式"
+          help: "支持占位符，会在服务端按当时的状态替换：{name} 纪念日或日程名称、{type} 触发类型、{date} 日期（2026-12-13）、{time} 时刻（12:00）、{strength} 灰度强度。例如「今日{date}，{name}，本站已开启默哀模式」。"
+        - $formkit: text
+          name: otherText
+          label: 提示文案（手动开启 / 定时时间段）
+          value: 本站已开启默哀模式
+          help: "手动开关与定时时间段触发的黑白使用这段文案；同样支持占位符。"
+        - $formkit: select
+          name: position
+          label: 显示位置
+          value: bottom-right
+          options:
+            - label: 右下角
+              value: bottom-right
+            - label: 左下角
+              value: bottom-left
+            - label: 右上角
+              value: top-right
+            - label: 左上角
+              value: top-left
+            - label: 底部居中
+              value: bottom
+        - $formkit: switch
+          name: closable
+          label: 允许访客关闭提示条
+          value: true
+          help: "仅隐藏提示条本身，不影响黑白效果；关闭后在本浏览器 7 天内不再显示。"
+
+    - group: visitor
+      label: 访客自主关闭
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 显示「关闭黑白」入口
+          value: true
+          help: "在页面角落显示一个轻量按钮，访客可自行关闭黑白效果。决定会写入 Cookie，服务端在有效期内直接不输出样式，因此不会出现先变灰再变彩的闪烁。"
+        - $formkit: text
+          name: label
+          label: 按钮文案
+          value: 关闭黑白
+        - $formkit: text
+          name: restoreLabel
+          label: 恢复入口文案
+          value: 恢复黑白
+        - $formkit: select
+          name: position
+          label: 显示位置
+          value: bottom-left
+          options:
+            - label: 左下角
+              value: bottom-left
+            - label: 右下角
+              value: bottom-right
+            - label: 左上角
+              value: top-left
+            - label: 右上角
+              value: top-right
+          help: "建议与提示条的位置错开，避免重叠。"
+        - $formkit: number
+          name: hours
+          label: 关闭后记忆时长（小时）
+          value: 24
+          min: 1
+          max: 720
+          step: 1
+          help: "过期后黑白效果自动恢复，访客无需手动清理 Cookie。"
+        - $formkit: switch
+          name: showRestore
+          label: 关闭后保留「恢复黑白」入口
+          value: true
+          help: "关闭后角落留下一个可点回的入口；关闭此项则访客只能等记忆时长结束或手动清除 Cookie。"

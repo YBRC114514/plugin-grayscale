@@ -182,6 +182,8 @@ public class GrayscaleSettings {
         public String otherText = BadgeText.DEFAULT_OTHER;
         public String position = "bottom-right";
         public boolean closable = true;
+        /** Seconds before the hint fades out by itself; 0 keeps it on screen. */
+        public int autoHideSeconds = 8;
     }
 
     /**
@@ -201,5 +203,12 @@ public class GrayscaleSettings {
         public int hours = 24;
         /** Keep a small entry around so the visitor can undo the change. */
         public boolean showRestore = true;
+        /**
+         * Background of the two visitor buttons. Empty keeps the default dark pill; any CSS color is
+         * accepted, including a theme variable such as {@code var(--primary-color)}.
+         */
+        public String buttonColor = "";
+        /** Text color of the two buttons. Empty picks black or white from the background. */
+        public String buttonTextColor = "";
     }
 }

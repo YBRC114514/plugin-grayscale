@@ -233,6 +233,14 @@ spec:
           label: 允许访客关闭提示条
           value: true
           help: "仅隐藏提示条本身，不影响黑白效果；关闭后在本浏览器 7 天内不再显示。"
+        - $formkit: number
+          name: autoHideSeconds
+          label: 自动淡出（秒）
+          value: 8
+          min: 0
+          max: 300
+          step: 1
+          help: "提示条显示多少秒后自动淡出，避免长时间挡在页面上；填 0 表示一直显示，直到访客手动关闭。"
 
     - group: visitor
       label: 访客自主关闭
@@ -277,3 +285,15 @@ spec:
           label: 关闭后保留「恢复黑白」入口
           value: true
           help: "关闭后角落留下一个可点回的入口；关闭此项则访客只能等记忆时长结束或手动清除 Cookie。"
+        - $formkit: text
+          name: buttonColor
+          label: 按钮颜色
+          value: ""
+          placeholder: "留空为默认深灰，或填 #3f3f46 / var(--primary-color)"
+          help: "同时作用于「关闭黑白」与「恢复黑白」两个按钮。可填 #rrggbb、rgb()/hsl()，也可以填主题的主色变量（例如 var(--primary-color) 或 var(--halo-primary-color)），需要主题确实定义了该变量；填错时会自动回退到默认深灰。"
+        - $formkit: text
+          name: buttonTextColor
+          label: 按钮文字颜色
+          value: ""
+          placeholder: "留空自动"
+          help: "留空时按按钮颜色的明暗自动选黑字或白字；若按钮颜色填的是主题变量而文字看不清，可在此手动指定，例如 #ffffff。"

@@ -1,7 +1,9 @@
 import { definePlugin } from "@halo-dev/ui-shared";
 import { defineComponent, h, markRaw, onBeforeUnmount, onMounted, ref } from "vue";
 
-const API = "/apis/console.api.grayscale.ybrc114514.halo.run/v1alpha1/overview";
+const BASE = "/apis/console.api.grayscale.ybrc114514.halo.run/v1alpha1";
+const OVERVIEW_URL = BASE + "/overview";
+const SETTINGS_URL = BASE + "/settings";
 const STYLE_ID = "halo-grayscale-console-style";
 
 const ICON = markRaw({
@@ -35,7 +37,7 @@ const CSS = `
 .hg-label{font-size:12px;opacity:.62;margin-bottom:6px}
 .hg-value{font-size:15px;font-weight:600;word-break:break-word}
 .hg-muted{font-size:12px;opacity:.6;line-height:1.6}
-.hg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px}
+.hg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .hg-clock{font-size:40px;font-weight:600;line-height:1.1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .hg-clock-date{font-size:13px;opacity:.68;margin-top:6px}
 .hg-tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:1.6;padding:0 8px;border-radius:999px;border:1px solid rgba(127,127,127,.32)}
@@ -50,9 +52,16 @@ const CSS = `
 .hg-btn{font:inherit;font-size:13px;line-height:1.6;padding:5px 12px;border-radius:6px;cursor:pointer;
   border:1px solid rgba(127,127,127,.34);background:transparent;color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .hg-btn:hover{background:rgba(127,127,127,.12)}
-.hg-actions{display:flex;gap:8px;flex-wrap:wrap}
+.hg-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .hg-err{color:#e05252}
 .hg-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;opacity:.85;word-break:break-all}
+.hg-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12px}
+.hg-field-label{opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hg-select{flex:0 0 auto;max-width:62%;font:inherit;font-size:12px;line-height:1.6;padding:3px 6px;border-radius:6px;
+  border:1px solid rgba(127,127,127,.34);background:transparent;color:inherit;cursor:pointer}
+.hg-select:disabled{opacity:.55;cursor:progress}
+.hg-dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(127,127,127,.5);vertical-align:-2px}
+.hg-saved{font-size:12px;color:#4caf7d}
 `;
 
 function ensureStyle() {
@@ -63,6 +72,46 @@ function ensureStyle() {
   style.id = STYLE_ID;
   style.textContent = CSS;
   document.head.appendChild(style);
+}
+
+/**
+ * Halo guards state changing requests with a cookie-to-header CSRF token, exactly like the
+ * console's own axios instance; a bare fetch would be rejected with 403.
+ */
+function xsrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+/**
+ * Reads a JSON API and turns the two failure modes people actually hit into readable text:
+ * a non JSON body (usually a cached page or a proxy interception) and an error payload.
+ */
+async function request(url, init) {
+  const method = ((init && init.method) || "GET").toUpperCase();
+  const options = Object.assign({ credentials: "same-origin" }, init || {});
+  options.headers = Object.assign({ Accept: "application/json" }, (init && init.headers) || {});
+  if (method !== "GET" && method !== "HEAD") {
+    options.headers["X-XSRF-TOKEN"] = xsrfToken();
+  }
+  const response = await fetch(url, options);
+  const raw = await response.text();
+  let json = null;
+  if (raw) {
+    try {
+      json = JSON.parse(raw);
+    } catch (e) {
+      const type = response.headers.get("content-type") || "未知类型";
+      throw new Error(
+        "接口 " + url + " 返回的不是 JSON（HTTP " + response.status + "，" + type +
+        "），通常是浏览器缓存了旧版页面，请按 Ctrl+F5 强制刷新后再试"
+      );
+    }
+  }
+  if (!response.ok) {
+    throw new Error((json && (json.message || json.detail)) || "HTTP " + response.status);
+  }
+  return json;
 }
 
 function tag(text, on) {
@@ -94,6 +143,89 @@ function ruleCard(title, rows, emptyText) {
   ]);
 }
 
+/** A settings form field rendered as a native dropdown, so it matches the plugin settings. */
+function field(label, value, options, onPick, disabled) {
+  return h("label", { class: "hg-field" }, [
+    h("span", { class: "hg-field-label" }, label),
+    h(
+      "select",
+      {
+        class: "hg-select",
+        disabled: Boolean(disabled),
+        onChange: (event) => onPick(event.target.value),
+      },
+      options.map((option) =>
+        h(
+          "option",
+          { value: option.value, selected: String(option.value) === String(value) },
+          option.label
+        )
+      )
+    ),
+  ]);
+}
+
+function optionsWith(current, options, labelOf) {
+  if (current == null || current === "") {
+    return options;
+  }
+  if (options.some((option) => String(option.value) === String(current))) {
+    return options;
+  }
+  // Keep a value that is not in the preset list selectable, but label it like the others.
+  return [{ value: current, label: labelOf ? labelOf(current) : String(current) }].concat(options);
+}
+
+const ON_OFF = [
+  { value: "true", label: "开启" },
+  { value: "false", label: "关闭" },
+];
+
+const MANUAL = [
+  { value: "false", label: "跟随规则" },
+  { value: "true", label: "强制开启" },
+];
+
+const RENDER_MODES = [
+  { value: "auto", label: "自动（推荐）" },
+  { value: "layer", label: "覆盖层" },
+  { value: "filter", label: "整站滤镜" },
+];
+
+const STRENGTHS = [100, 95, 90, 85, 80, 75, 70, 65, 60, 50, 40, 30, 20, 10].map((value) => ({
+  value: String(value),
+  label: value + "%",
+}));
+
+const BADGE_POSITIONS = [
+  { value: "bottom-right", label: "右下角" },
+  { value: "bottom-left", label: "左下角" },
+  { value: "top-right", label: "右上角" },
+  { value: "top-left", label: "左上角" },
+  { value: "bottom", label: "底部居中" },
+];
+
+const HIDE_SECONDS = [0, 3, 5, 8, 10, 15, 30, 60].map((value) => ({
+  value: String(value),
+  label: value === 0 ? "不自动淡出" : value + " 秒",
+}));
+
+const VISITOR_POSITIONS = [  { value: "bottom-left", label: "左下角" },
+  { value: "bottom-right", label: "右下角" },
+  { value: "top-left", label: "左上角" },
+  { value: "top-right", label: "右上角" },
+];
+
+const VISITOR_HOURS = [1, 2, 4, 8, 12, 24, 48, 72, 168, 336, 720].map((value) => ({
+  value: String(value),
+  label: value >= 24 ? value / 24 + " 天" : value + " 小时",
+}));
+
+const KEEP_MODES = [
+  { value: "css", label: "标准（纯 CSS）" },
+  { value: "precise", label: "精确（克隆元素）" },
+];
+
 const MODE_TEXT = { auto: "自动（覆盖层 + 降级）", layer: "覆盖层", filter: "整站滤镜" };
 
 const Dashboard = defineComponent({
@@ -102,6 +234,8 @@ const Dashboard = defineComponent({
     const data = ref(null);
     const error = ref("");
     const loading = ref(true);
+    const saving = ref(false);
+    const savedTip = ref("");
     const nowMs = ref(0);
     let ticker = null;
     let refresher = null;
@@ -113,25 +247,43 @@ const Dashboard = defineComponent({
       nowMs.value = data.value.serverEpochMillis + (Date.now() - data.value.clientEpoch);
     };
 
+    const apply = (json) => {
+      if (!json) {
+        return;
+      }
+      json.clientEpoch = Date.now();
+      data.value = json;
+      error.value = "";
+      readClock();
+    };
+
     const load = async () => {
       loading.value = true;
       try {
-        const response = await fetch(API, {
-          headers: { Accept: "application/json" },
-          credentials: "same-origin",
-        });
-        if (!response.ok) {
-          throw new Error("HTTP " + response.status);
-        }
-        const json = await response.json();
-        json.clientEpoch = Date.now();
-        data.value = json;
-        error.value = "";
-        readClock();
+        apply(await request(OVERVIEW_URL));
       } catch (e) {
         error.value = (e && e.message) || String(e);
       } finally {
         loading.value = false;
+      }
+    };
+
+    const save = async (patch) => {
+      saving.value = true;
+      savedTip.value = "";
+      try {
+        const json = await request(SETTINGS_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        apply(json);
+        savedTip.value = "已保存 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+      } catch (e) {
+        // Keep the message on screen: reloading right away would wipe it out again.
+        error.value = (e && e.message) || String(e);
+      } finally {
+        saving.value = false;
       }
     };
 
@@ -176,6 +328,7 @@ const Dashboard = defineComponent({
     return () => {
       ensureStyle();
       const d = data.value;
+      const locked = saving.value;
 
       if (!d) {
         return h("div", { class: "hg-page" }, [
@@ -209,32 +362,127 @@ const Dashboard = defineComponent({
           h("p", { class: "hg-sub" }, "全站黑白（默哀模式）· 状态、规则与 Halo 服务器时间"),
         ]),
 
+        error.value ? h("div", { class: "hg-card hg-err" }, error.value) : null,
+
         h("div", { class: "hg-grid" }, [
-          stat("当前状态", tag(d.active ? "已开启黑白" : "未开启", d.active), d.enabled ? "总开关已开启" : "总开关已关闭"),
-          stat("触发原因", d.reasonType || (d.active ? d.reasonLabel : "无"), d.reasonLabel || ""),
-          stat("灰度强度", d.strength + "%", "越大越接近纯黑白"),
-          stat("渲染方式", MODE_TEXT[d.renderMode] || d.renderMode, "保留彩色：" + (d.keepMode === "precise" ? "精确模式" : "标准模式")),
+          h("div", { class: "hg-card" }, [
+            h("div", { class: "hg-label" }, "当前状态"),
+            h("div", { class: "hg-value" }, tag(d.active ? "已开启黑白" : "未开启", d.active)),
+            field(
+              "总开关",
+              String(d.enabled),
+              ON_OFF,
+              (value) => save({ "general.enabled": value === "true" }),
+              locked
+            ),
+          ]),
+          h("div", { class: "hg-card" }, [
+            h("div", { class: "hg-label" }, "触发原因"),
+            h("div", { class: "hg-value" }, d.reasonType || (d.active ? d.reasonLabel : "无")),
+            field(
+              "手动开关",
+              String(Boolean(d.manual && d.manual.forceOn)),
+              MANUAL,
+              (value) => save({ "manual.forceOn": value === "true" }),
+              locked
+            ),
+          ]),
+          h("div", { class: "hg-card" }, [
+            h("div", { class: "hg-label" }, "灰度强度"),
+            h("div", { class: "hg-value" }, d.strength + "%"),
+            field(
+              "强度",
+              String(d.strength),
+              optionsWith(d.strength, STRENGTHS, (value) => value + "%"),
+              (value) => save({ "general.strength": Number(value) }),
+              locked
+            ),
+          ]),
+          h("div", { class: "hg-card" }, [
+            h("div", { class: "hg-label" }, "渲染方式"),
+            h("div", { class: "hg-value" }, MODE_TEXT[d.renderMode] || d.renderMode),
+            field(
+              "方式",
+              d.renderMode,
+              RENDER_MODES,
+              (value) => save({ "general.renderMode": value }),
+              locked
+            ),
+          ]),
         ]),
 
         h("div", { class: "hg-card" }, [
-          h("div", { class: "hg-label" }, "Halo 服务器时间（不取自浏览器）"),
+          h("div", { class: "hg-label" }, "Halo 服务器时间"),
           h("div", { class: "hg-clock" }, fmtTime(clockMs, d.timezone)),
           h("div", { class: "hg-clock-date" }, fmtDate(clockMs, d.timezone) + " · " + d.timezone + "（" + d.zoneOffset + "）"),
           h("div", { class: "hg-muted", style: "margin-top:8px" }, driftText),
           h("div", { class: "hg-actions", style: "margin-top:12px" }, [
             h("button", { class: "hg-btn", onClick: load }, loading.value ? "同步中…" : "立即同步"),
+            savedTip.value ? h("span", { class: "hg-saved" }, savedTip.value) : null,
           ]),
         ]),
 
-        h("div", { class: "hg-card" }, [
-          h("div", { class: "hg-label" }, "访客看到的提示文案"),
-          h("div", { class: "hg-value" }, d.badgeText || "（当前未注入提示条）"),
-          h("div", { class: "hg-muted", style: "margin-top:6px" },
-            d.badge.enabled
-              ? "提示条已开启 · " + (d.badge.position || "bottom-right")
-              : "提示条已关闭，仅记录文案"),
-          h("div", { class: "hg-muted", style: "margin-top:2px" },
-            "访客关闭入口：" + (d.visitor.enabled ? "已开启（" + (d.visitor.label || "关闭黑白") + "，" + d.visitor.hours + " 小时）" : "已关闭")),
+        h("div", { class: "hg-cols" }, [
+          h("div", { class: "hg-card" }, [
+            h("div", { class: "hg-label" }, "页面提示条"),
+            h("div", { class: "hg-value" }, d.badgeText || "（当前未注入提示条）"),
+            field(
+              "显示提示条",
+              String(Boolean(d.badge.enabled)),
+              ON_OFF,
+              (value) => save({ "badge.enabled": value === "true" }),
+              locked
+            ),
+            field(
+              "显示位置",
+              d.badge.position || "bottom-right",
+              optionsWith(d.badge.position, BADGE_POSITIONS),
+              (value) => save({ "badge.position": value }),
+              locked
+            ),
+            field(
+              "自动淡出",
+              String(d.badge.autoHideSeconds == null ? 8 : d.badge.autoHideSeconds),
+              optionsWith(d.badge.autoHideSeconds, HIDE_SECONDS, (value) =>
+                Number(value) === 0 ? "不自动淡出" : value + " 秒"
+              ),
+              (value) => save({ "badge.autoHideSeconds": Number(value) }),
+              locked
+            ),
+            h("div", { class: "hg-muted", style: "margin-top:8px" }, "提示文案与占位符请在插件设置中修改。"),
+          ]),
+          h("div", { class: "hg-card" }, [
+            h("div", { class: "hg-label" }, "访客自主关闭"),
+            h("div", { class: "hg-value" }, [
+              h("span", { class: "hg-dot", style: "background:" + d.visitor.buttonColor }),
+              " ",
+              d.visitor.enabled ? d.visitor.label || "关闭黑白" : "已关闭",
+            ]),
+            field(
+              "显示入口",
+              String(Boolean(d.visitor.enabled)),
+              ON_OFF,
+              (value) => save({ "visitor.enabled": value === "true" }),
+              locked
+            ),
+            field(
+              "位置",
+              d.visitor.position || "bottom-left",
+              optionsWith(d.visitor.position, VISITOR_POSITIONS),
+              (value) => save({ "visitor.position": value }),
+              locked
+            ),
+            field(
+              "记忆时长",
+              String(d.visitor.hours),
+              optionsWith(d.visitor.hours, VISITOR_HOURS, (value) =>
+                Number(value) >= 24 ? Number(value) / 24 + " 天" : value + " 小时"
+              ),
+              (value) => save({ "visitor.hours": Number(value) }),
+              locked
+            ),
+            h("div", { class: "hg-muted", style: "margin-top:8px" }, "按钮颜色与文案请在插件设置中修改。"),
+          ]),
         ]),
 
         h("div", { class: "hg-cols" }, [
@@ -250,6 +498,13 @@ const Dashboard = defineComponent({
           h("div", { class: "hg-muted", style: "margin-top:8px" }, "保持彩色的元素"),
           h("div", { class: "hg-code" },
             (d.keepSelectors || []).length ? d.keepSelectors.join("  ·  ") : "（无）"),
+          field(
+            "保留彩色方式",
+            d.keepMode || "css",
+            KEEP_MODES,
+            (value) => save({ "exclusion.keepMode": value }),
+            locked
+          ),
         ]),
 
         h("div", { class: "hg-card" }, [
@@ -257,9 +512,10 @@ const Dashboard = defineComponent({
           h("div", { class: "hg-actions" }, [
             h("button", { class: "hg-btn", onClick: load }, "刷新数据"),
             h("a", { class: "hg-btn", href: "/console/plugins/plugin-grayscale", target: "_blank", rel: "noopener" }, "打开插件设置"),
+            savedTip.value ? h("span", { class: "hg-saved" }, savedTip.value) : null,
           ]),
           h("div", { class: "hg-muted", style: "margin-top:10px" },
-            "数据每 60 秒自动刷新一次；服务器时间以返回时刻为基准在本机逐秒推进，用于对照定时规则是否生效。"),
+            "上方的下拉框与插件设置里的同一项等价，选择后立即写入配置，约 5 秒内对全站生效；时间段、路径、文案与按钮颜色等文字类配置请在插件设置中修改。数据每 60 秒自动刷新一次。"),
         ]),
       ]);
     };

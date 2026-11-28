@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Builds the small CSS + JavaScript snippet injected into the theme {@code <head>}.
@@ -30,6 +31,15 @@ public final class GrayscaleRenderer {
     private static final int MAX_SELECTORS = 60;
     private static final int MAX_SELECTOR_LENGTH = 240;
     private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private static final String DEFAULT_BUTTON_BG = "rgba(0,0,0,.55)";
+    private static final String DEFAULT_BUTTON_FG = "#ffffff";
+    private static final Pattern HEX_COLOR =
+        Pattern.compile("^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
+    private static final Pattern FUNC_COLOR =
+        Pattern.compile("^(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]{1,64}\\)$");
+    private static final Pattern VAR_COLOR =
+        Pattern.compile("^var\\(--[A-Za-z0-9_-]{1,48}(?:,\\s*[#A-Za-z0-9.,%()\\s/-]{1,80})?\\)$");
 
     private GrayscaleRenderer() {
     }
@@ -186,13 +196,23 @@ public final class GrayscaleRenderer {
             return "";
         }
         var anchor = anchorOf(badge.position);
-        return "#halo-grayscale-badge{position:fixed!important;z-index:2147483600!important;" + anchor
+        var css = "#halo-grayscale-badge{position:fixed!important;z-index:2147483600!important;" + anchor
             + "!important;display:flex;align-items:center;gap:6px;max-width:min(320px,80vw);"
             + "padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;"
             + "font-size:12px;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.18)}"
             + "#halo-grayscale-badge .hg-badge-close{all:unset;cursor:pointer;font-size:14px;"
             + "line-height:1;padding:0 2px;opacity:.75}"
             + "#halo-grayscale-badge .hg-badge-close:hover{opacity:1}";
+        var seconds = Math.min(Math.max(badge.autoHideSeconds, 0), 300);
+        if (seconds > 0) {
+            // The hint fades on its own so it never sits on top of the page for long; the last
+            // keyframe also drops pointer events, otherwise the invisible box would eat clicks.
+            css += "#halo-grayscale-badge{animation:halo-grayscale-badge-fade " + seconds
+                + "s ease-in forwards}"
+                + "@keyframes halo-grayscale-badge-fade{0%{opacity:1}88%{opacity:1}"
+                + "100%{opacity:0;visibility:hidden;pointer-events:none}}";
+        }
+        return css;
     }
 
     /**
@@ -205,9 +225,62 @@ public final class GrayscaleRenderer {
     }
 
     /**
-     * Text of the hint, with the {@link BadgeText} placeholders filled in.
+     * Background of the two visitor buttons. The value ends up inside an inline style, so only
+     * plain colors and theme variables are accepted: anything else could break out of the script.
      */
-    public static String badgeText(GrayscaleSettings settings, GrayscaleStatus status,
+    public static String buttonBackground(GrayscaleSettings settings) {
+        return safeColor(settings.getVisitor().buttonColor, DEFAULT_BUTTON_BG);
+    }
+
+    /**
+     * Text color of the two visitor buttons: explicit setting first, otherwise black or white
+     * depending on how dark the configured background is.
+     */
+    public static String buttonForeground(GrayscaleSettings settings) {
+        var explicit = safeColor(settings.getVisitor().buttonTextColor, "");
+        if (!explicit.isEmpty()) {
+            return explicit;
+        }
+        return contrastColor(buttonBackground(settings));
+    }
+
+    static String safeColor(String raw, String fallback) {
+        if (raw == null) {
+            return fallback;
+        }
+        var value = raw.trim();
+        if (value.isEmpty()) {
+            return fallback;
+        }
+        if (HEX_COLOR.matcher(value).matches() || FUNC_COLOR.matcher(value).matches()
+            || VAR_COLOR.matcher(value).matches()) {
+            return value;
+        }
+        return fallback;
+    }
+
+    static String contrastColor(String background) {
+        if (background == null || !HEX_COLOR.matcher(background).matches()) {
+            return DEFAULT_BUTTON_FG;
+        }
+        var hex = background.substring(1);
+        if (hex.length() <= 4) {
+            var expanded = new StringBuilder();
+            for (var c : hex.toCharArray()) {
+                expanded.append(c).append(c);
+            }
+            hex = expanded.toString();
+        }
+        var r = Integer.parseInt(hex.substring(0, 2), 16);
+        var g = Integer.parseInt(hex.substring(2, 4), 16);
+        var b = Integer.parseInt(hex.substring(4, 6), 16);
+        var luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        return luminance > 0.62 ? "#1f1f1f" : DEFAULT_BUTTON_FG;
+    }
+
+    /**
+     * Text of the hint, with the {@link BadgeText} placeholders filled in.
+     */    public static String badgeText(GrayscaleSettings settings, GrayscaleStatus status,
         ZonedDateTime now) {
         if (status == null || !status.active()) {
             return "";
@@ -247,6 +320,8 @@ public final class GrayscaleRenderer {
             switchConfig.put("pos", anchorOf(visitor.position));
             switchConfig.put("hours", visitor.hours <= 0 ? 24 : Math.min(visitor.hours, 24 * 30));
             switchConfig.put("back", visitor.showRestore);
+            switchConfig.put("bg", buttonBackground(settings));
+            switchConfig.put("fg", buttonForeground(settings));
             config.put("vis", switchConfig);
         }
         return SCRIPT_TEMPLATE.replace("__CONFIG__", toJson(config, "{\"paths\":[],\"bypass\":\"\"}"));
@@ -265,6 +340,8 @@ public final class GrayscaleRenderer {
         config.put("bypass", bypass == null ? "" : bypass.trim());
         config.put("label", text(visitor.restoreLabel, "恢复黑白"));
         config.put("pos", anchorOf(visitor.position));
+        config.put("bg", buttonBackground(settings));
+        config.put("fg", buttonForeground(settings));
         return RESTORE_TEMPLATE.replace("__CONFIG__", toJson(config, "{\"bypass\":\"\"}"));
     }
 
@@ -291,7 +368,7 @@ public final class GrayscaleRenderer {
         }
         function styleBtn(b){b.type='button';b.style.cssText='position:fixed;z-index:2147483600;'+
           'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:0;'+
-          'border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;'+
+          'border-radius:999px;background:'+c.vis.bg+';color:'+c.vis.fg+';font-size:12px;'+
           'line-height:1.7;cursor:pointer;font-family:inherit;'+c.vis.pos;}
         function optOut(hours){
           var ms=Date.now()+hours*3600000;
@@ -389,8 +466,8 @@ public final class GrayscaleRenderer {
           b.id='halo-grayscale-restore';b.type='button';b.textContent=c.label;
           b.setAttribute('aria-label',c.label);
           b.style.cssText='position:fixed;z-index:2147483600;display:inline-flex;align-items:center;'+
-            'gap:4px;padding:4px 10px;border:0;border-radius:999px;background:rgba(0,0,0,.55);'+
-            'color:#fff;font-size:12px;line-height:1.7;cursor:pointer;font-family:inherit;'+
+            'gap:4px;padding:4px 10px;border:0;border-radius:999px;background:'+c.bg+';'+
+            'color:'+c.fg+';font-size:12px;line-height:1.7;cursor:pointer;font-family:inherit;'+
             'opacity:.72;'+c.pos;
           b.onmouseenter=function(){b.style.opacity='1';};
           b.onmouseleave=function(){b.style.opacity='.72';};

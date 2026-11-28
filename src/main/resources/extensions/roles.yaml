@@ -14,3 +14,19 @@ rules:
   - apiGroups: ["console.api.grayscale.ybrc114514.halo.run"]
     resources: ["overview"]
     verbs: ["get"]
+---
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: grayscale-role-template-settings
+  labels:
+    halo.run/role-template: "true"
+  annotations:
+    rbac.authorization.halo.run/module: "全站黑白"
+    rbac.authorization.halo.run/display-name: "灰度模式快捷开关"
+    rbac.authorization.halo.run/ui-permissions: |
+      ["plugin:grayscale:manage"]
+rules:
+  - apiGroups: ["console.api.grayscale.ybrc114514.halo.run"]
+    resources: ["settings"]
+    verbs: ["update"]

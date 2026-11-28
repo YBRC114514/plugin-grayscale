@@ -63,6 +63,9 @@ async function reuse() {
   }
   const res = await fetch(`${BASE}/apis/api.console.halo.run/v1alpha1/users/-`, {
     headers: { Cookie: cookieHeader(), Accept: 'application/json' },
+    // Without manual redirects an expired session answers 302 -> HTML login page, which would
+    // look like a healthy 200 response and make every later call silently unauthenticated.
+    redirect: 'manual',
   });
   return res.status === 200;
 }

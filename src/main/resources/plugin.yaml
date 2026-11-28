@@ -6,15 +6,15 @@ metadata:
     store.halo.run/app-id: "app-fccfamvi"
 spec:
   enabled: true
-  version: 1.1.0
+  version: 1.2.0
   requires: ">=2.22.0"
   settingName: grayscale-setting
   configMapName: grayscale-config
   author:
     name: 拥抱日出
-    website: https://blog.byside.top
+    website: https://blog.ybrc.top
   logo: logo.png
-  homepage: https://blog.byside.top
+  homepage: https://blog.ybrc.top
   repo: https://github.com/YBRC114514/plugin-grayscale
   issues: https://github.com/YBRC114514/plugin-grayscale/issues
   displayName: "全站黑白（默哀模式）"

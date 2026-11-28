@@ -27,10 +27,10 @@ public class SeedGrayscale {
               "spec": {
                 "displayName": "全站黑白（默哀模式）",
                 "version": "1.0.0",
-                "author": {"name": "拥抱日出", "website": "https://blog.byside.top"},
+                "author": {"name": "拥抱日出", "website": "https://blog.ybrc.top"},
                 "logo": "logo.png",
                 "pluginDependencies": {},
-                "homepage": "https://blog.byside.top",
+                "homepage": "https://blog.ybrc.top",
                 "repo": "https://github.com/YBRC114514/plugin-grayscale",
                 "issues": "https://github.com/YBRC114514/plugin-grayscale/issues",
                 "description": "按时间段与公祭日自动将全站转为黑白。",

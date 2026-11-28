@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const BASE = 'http://127.0.0.1:8090';
+const BASE = process.env.HALO_BASE || 'http://127.0.0.1:8090';
 const USER = process.env.HALO_USER || 'admin';
 const PASSWORD = process.env.HALO_PASSWORD || 'Dev@2026Halo';
 const JAR = process.argv[2];

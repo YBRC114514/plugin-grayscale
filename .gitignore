@@ -35,7 +35,7 @@ README.preview.html
 *.db
 *.mv.db
 # Local test session cookies (never commit)
-tools/.session-cookies.json
+tools/.session*.json
 
 # Distributable jars are produced by the build, keep them out of history
 dist/*.jar

@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    implementation platform('run.halo.tools.platform:plugin:2.22.0')
+    implementation platform('run.halo.tools.platform:plugin:2.26.0')
     compileOnly 'run.halo.app:api'
 
     testImplementation 'run.halo.app:api'
@@ -35,6 +35,20 @@ test {
 }
 
 halo {
-    version = '2.22'
+    version = '2.26'
     debug = false
+}
+
+/*
+ * The devtools plugin fills Plugin-Main-Class from its own class scan, but that task only runs for
+ * its `halo*` tasks; a plain `build`/`jar` leaves the abstract base class in the manifest, which is
+ * not what the release checklist expects. Pin it here (the plugin uses putIfAbsent, so an explicit
+ * value wins).
+ */
+tasks.named('jar') {
+    manifest {
+        attributes(
+            'Plugin-Main-Class': 'io.github.ybrc114514.grayscale.GrayscalePlugin'
+        )
+    }
 }

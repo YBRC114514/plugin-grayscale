@@ -2,10 +2,10 @@
 const crypto = require('crypto');
 const fs = require('fs');
 
-const BASE = 'http://127.0.0.1:8090';
+const BASE = process.env.HALO_BASE || 'http://127.0.0.1:8090';
 const USER = 'admin';
 const PASSWORD = 'Dev@2026Halo';
-const SESSION_FILE = require('path').join(__dirname, '.session-cookies.json');
+const SESSION_FILE = require('path').join(__dirname, process.env.HALO_SESSION || '.session-cookies.json');
 let cookies = [];
 
 function keepCookies(res) {

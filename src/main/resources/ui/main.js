@@ -30,16 +30,21 @@ const ICON = markRaw({
 });
 
 const CSS = `
-.hg-page{max-width:1040px;margin:0 auto;padding:20px 20px 48px;display:flex;flex-direction:column;gap:16px}
+/* The dashboard always fills whatever width the Console gives it, then reflows by breakpoint. */
+.hg-page{width:100%;max-width:100%;min-width:0;margin:0 auto;padding:20px 20px 48px;
+  box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
+.hg-page *,.hg-page *::before,.hg-page *::after{box-sizing:border-box}
 .hg-title{margin:0;font-size:20px;font-weight:600}
 .hg-sub{margin:4px 0 0;font-size:13px;opacity:.6}
-.hg-card{border:1px solid rgba(127,127,127,.22);border-radius:10px;background:rgba(127,127,127,.05);padding:14px 16px}
+.hg-card{border:1px solid rgba(127,127,127,.22);border-radius:10px;background:rgba(127,127,127,.05);
+  padding:14px 16px;min-width:0}
 .hg-label{font-size:12px;opacity:.62;margin-bottom:6px}
-.hg-value{font-size:15px;font-weight:600;word-break:break-word}
-.hg-muted{font-size:12px;opacity:.6;line-height:1.6}
-.hg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.hg-clock{font-size:40px;font-weight:600;line-height:1.1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.hg-clock-date{font-size:13px;opacity:.68;margin-top:6px}
+.hg-value{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.hg-muted{font-size:12px;opacity:.6;line-height:1.6;overflow-wrap:anywhere}
+.hg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hg-clock{font-size:clamp(30px,4.2vw,46px);font-weight:600;line-height:1.1;letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.hg-clock-date{font-size:13px;opacity:.68;margin-top:6px;overflow-wrap:anywhere}
 .hg-tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:1.6;padding:0 8px;border-radius:999px;border:1px solid rgba(127,127,127,.32)}
 .hg-on{border-color:rgba(230,162,60,.6);color:#e6a23c}
 .hg-off{border-color:rgba(127,127,127,.32);opacity:.75}
@@ -48,20 +53,38 @@ const CSS = `
 .hg-row-main{min-width:0}
 .hg-row-name{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hg-row-hint{font-size:12px;opacity:.55;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hg-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.hg-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .hg-btn{font:inherit;font-size:13px;line-height:1.6;padding:5px 12px;border-radius:6px;cursor:pointer;
   border:1px solid rgba(127,127,127,.34);background:transparent;color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .hg-btn:hover{background:rgba(127,127,127,.12)}
 .hg-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .hg-err{color:#e05252}
-.hg-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;opacity:.85;word-break:break-all}
-.hg-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12px}
-.hg-field-label{opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hg-select{flex:0 0 auto;max-width:62%;font:inherit;font-size:12px;line-height:1.6;padding:3px 6px;border-radius:6px;
+.hg-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;opacity:.85;overflow-wrap:anywhere}
+.hg-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12px;min-width:0}
+.hg-field-label{opacity:.62;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hg-select{flex:0 1 auto;min-width:0;max-width:62%;font:inherit;font-size:12px;line-height:1.6;padding:3px 6px;border-radius:6px;
   border:1px solid rgba(127,127,127,.34);background:transparent;color:inherit;cursor:pointer}
 .hg-select:disabled{opacity:.55;cursor:progress}
 .hg-dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(127,127,127,.5);vertical-align:-2px}
 .hg-saved{font-size:12px;color:#4caf7d}
+
+/* Mid width: two stat cards per row, stacked rule columns. */
+@media (max-width:1279px){
+  .hg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:899px){
+  .hg-cols{grid-template-columns:minmax(0,1fr)}
+}
+/* Narrow: everything single column, dropdowns get their own row so labels stay readable. */
+@media (max-width:719px){
+  .hg-page{padding:16px 14px 40px;gap:12px}
+  .hg-grid{grid-template-columns:minmax(0,1fr)}
+  .hg-card{padding:12px 14px}
+  .hg-field{flex-wrap:wrap;align-items:flex-start}
+  .hg-field-label{white-space:normal;overflow:visible}
+  .hg-select{flex:1 1 100%;max-width:100%}
+  .hg-clock{font-size:clamp(28px,9vw,38px)}
+}
 `;
 
 function ensureStyle() {
